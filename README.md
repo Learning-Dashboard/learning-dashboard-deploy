@@ -134,6 +134,12 @@ cp .env.template .env
 
 Edit the `.env` file with your settings (see [Configuration](#configuration)).
 
+Then create the per-subject credentials file and fill in one entry per subject (see [Per-subject credentials](#per-subject-credentials-taiga-and-github)):
+
+```bash
+cp LD_Connect_Event/config_files/credentials_config.example.json LD_Connect_Event/config_files/credentials_config.json
+```
+
 ### 4. Start all services
 
 ```bash
@@ -168,14 +174,11 @@ The `.env` file at the root contains **all centralized configuration**:
 NGROK_LD_URL=https://xxxx.ngrok-free.app
 NGROK_LDCONNECT_URL=https://yyyy.ngrok-free.app
 
-# Taiga Configuration
-TAIGA_API_URL=https://zzzz.ngrok-free.dev/api/v1
-TAIGA_AUTH_URL=https://api.taiga.io/api/v1
-TAIGA_USERNAME=tu_usuario
-TAIGA_PASSWORD=tu_password
-
-# GitHub Configuration
-GITHUB_TOKEN=ghp_xxxxxxxxxxxxx
+# Fallback Taiga, for subjects without a Taiga server of their own
+TAIGA_FALLBACK_API_URL=https://api.taiga.io/api/v1
+TAIGA_FALLBACK_AUTH_URL=https://api.taiga.io/api/v1/auth
+TAIGA_FALLBACK_USERNAME=tu_usuario
+TAIGA_FALLBACK_PASSWORD=tu_password
 
 # Learning Dashboard API key
 LD_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -194,8 +197,9 @@ DB_PASSWORD=example
 ```
 
 **Important**:
-- `TAIGA_API_URL` points to the FIB Taiga ngrok (for queries)
-- `TAIGA_AUTH_URL` always points to public Taiga (for authentication)
+- The Taiga server and the GitHub token are **not** global: each subject has its own in `credentials_config.json` (see [Per-subject credentials](#per-subject-credentials-taiga-and-github)).
+- `TAIGA_FALLBACK_API_URL` and `TAIGA_FALLBACK_AUTH_URL` are the Taiga used by subjects that define no Taiga server (normally public Taiga, `tree.taiga.io`). `TAIGA_FALLBACK_AUTH_URL` is the full login endpoint and ends in `/auth`.
+- `TAIGA_FALLBACK_USERNAME` and `TAIGA_FALLBACK_PASSWORD` are only used on the fallback Taiga, for subjects that define no Taiga credentials either.
 - `LD_API_KEY` protects service-to-service calls to the Learning Dashboard REST API. Generate one with:
 
   ```bash
@@ -205,6 +209,73 @@ DB_PASSWORD=example
   Store it in the root `.env`. When running `LD_Eval_Event` or `ld_admintool` outside Docker, copy the same value into that module's local `.env` from its example/template file. For `taiga-back`, follow Taiga's existing `settings/config.py` pattern and set `LD_API_KEY` there or in the process environment.
 - `LD_CORS_ALLOWED_ORIGINS` is a comma-separated allowlist of browser origins that may call the Learning Dashboard directly, for example `http://localhost:3000,https://frontend.example.com`.
 - **Never** commit the `.env` file to Git (it is listed in `.gitignore`)
+
+### Per-subject credentials (Taiga and GitHub)
+
+Each subject (course) can use a different Taiga server and a different GitHub token. They live in `LD_Connect_Event/config_files/credentials_config.json`, one entry per subject. The file is git-ignored; start from `credentials_config.example.json` in the same folder.
+
+```json
+{
+  "AMEP": {
+    "github_token": "ghp_xxxxxxxxxxxxx",
+    "taiga_api_url": "https://taiga.university.example/api/v1",
+    "taiga_auth_url": "https://taiga.university.example/api/v1/auth",
+    "taiga_token": "application_token_of_the_university_taiga",
+    "teams": ["TeamAlpha", "TeamBeta"]
+  },
+  "ASW": {
+    "github_token": "ghp_yyyyyyyyyyyyy",
+    "taiga_api_url": "",
+    "taiga_auth_url": "",
+    "taiga_token": "",
+    "teams": ["TeamGamma"]
+  }
+}
+```
+
+| Field | Required | Description |
+| --- | --- | --- |
+| *(entry name)* | yes | Name of the subject. It must be the subject of the teams in the import Excel (case is ignored) |
+| `github_token` | yes | GitHub token for every team of the subject (`admin:repo_hook` and `repo` permissions). There is no global token |
+| `taiga_api_url` | no | API URL of the subject's Taiga server (`.../api/v1`). Empty: fallback Taiga |
+| `taiga_auth_url` | no | Login endpoint of the subject's Taiga server (`.../api/v1/auth`). Empty: fallback Taiga |
+| `taiga_token` | no | Static Taiga token. Application tokens of the university Taiga forks go here |
+| `taiga_user`, `taiga_password` | no | Taiga user and password, used to log in when there is no `taiga_token` |
+| `teams` | yes | External ids of the teams of the subject: the `prj` value of their webhooks |
+
+How the Taiga of a team is chosen:
+
+1. `taiga_api_url` and `taiga_auth_url` both set: the subject's own server. Both empty: the fallback server from `.env`. Only one set: configuration error.
+2. Credentials, first match: `taiga_token`; else `taiga_user` and `taiga_password`; else, only on the fallback server, `TAIGA_FALLBACK_USERNAME` and `TAIGA_FALLBACK_PASSWORD`. A subject with its own server never uses the fallback user.
+
+Who reads the file:
+
+- **LD Connect** finds the subject of a team through `teams`, for webhook events, the recovery tool and the webhook deletion script.
+- **Admin Tool backend** finds the subject by its name, to validate projects on import and when adding a student. The folder is mounted read-only in both containers, so there is one file to maintain.
+
+The file is re-read when it changes on disk: adding a team or rotating a token does not need a restart. The full reference, including what happens when a team cannot be resolved, is in the [LD Connect README](LD_Connect_Event/README.md#per-subject-credentials).
+
+### Migrating from the global Taiga and GitHub variables
+
+Earlier versions used one Taiga server and one GitHub token for every subject. To update an existing deployment:
+
+1. In `.env`, rename the Taiga variables. Set them to the public Taiga, not to a university server:
+
+   | Old variable | New variable |
+   | --- | --- |
+   | `TAIGA_API_URL` | `TAIGA_FALLBACK_API_URL` |
+   | `TAIGA_AUTH_URL` | `TAIGA_FALLBACK_AUTH_URL` (must end in `/auth`) |
+   | `TAIGA_USERNAME` | `TAIGA_FALLBACK_USERNAME` |
+   | `TAIGA_PASSWORD` | `TAIGA_FALLBACK_PASSWORD` |
+
+2. Remove `TAIGA_TOKEN`, `GITHUB_TOKEN` and `GITHUB_ADMIN_TOKEN` from `.env`. They are no longer read.
+3. In `credentials_config.json`, for every subject:
+   - set `github_token` (the old `GITHUB_TOKEN`);
+   - if the subject uses a university Taiga, set `taiga_api_url`, `taiga_auth_url` and `taiga_token` (the old `TAIGA_API_URL`, `TAIGA_AUTH_URL` and `TAIGA_TOKEN`); otherwise leave the three empty;
+   - list every team of the subject in `teams`.
+4. Rebuild and restart: `docker compose build ld_connect && docker compose up -d ld_connect`, and the same with `--profile admin` for `admintool_backend` and `admintool_frontend`.
+
+The Admin Tool no longer asks for tokens: the token fields of the import preview and of the team edit form are gone, and the recovery buttons take no credentials.
 
 ## 🔧 Included Services
 
@@ -228,10 +299,12 @@ DB_PASSWORD=example
 
 ### Importing teams from Excel
 
+Before importing, each subject in the Excel needs its entry in `credentials_config.json`, with every team to import listed in `teams` (see [Per-subject credentials](#per-subject-credentials-taiga-and-github)). A team whose subject has no entry, or that is not in the `teams` list of its subject, fails validation and is not imported.
+
 1. Go to the Admin Tool at http://localhost:3000
 2. Navigate to the "Import Teams" section
 3. Upload an Excel file with the specified format
-4. The system will validate the projects in Taiga and GitHub
+4. The system will validate the projects in GitHub and in the Taiga server of their subject
 5. Teams will be created automatically in the LD
 
 ### Webhooks
@@ -304,10 +377,15 @@ If you see `Unauthorized` errors in the logs:
 
 ### 401 error on Taiga API
 
-If you see `401 Unauthorized` when querying milestones:
+If you see `401 Unauthorized` when querying milestones or validating a project:
 
-- **Cause**: The FIB Taiga ngrok requires authentication
-- **Solution**: Verify that `TAIGA_API_URL` points to the correct ngrok and that the ngrok server has authentication disabled
+- **Cause**: The Taiga credentials of the team's subject are missing, wrong or expired, or they belong to another Taiga server
+- **Solution**: Check the subject's entry in `credentials_config.json`. `taiga_api_url` and `taiga_auth_url` must point to the same server, and `taiga_token` (or `taiga_user` and `taiga_password`) must be valid on that server. For a subject on the fallback Taiga, check the `TAIGA_FALLBACK_*` variables in `.env`
+
+### "Not listed in 'teams'" or "not defined in the credentials config" on import
+
+- **Cause**: The subject of the team has no entry in `credentials_config.json`, or the team's external id is missing from the `teams` list of that subject
+- **Solution**: Add the entry or the team and import again. No restart is needed
 
 ### Webhooks not working
 
@@ -359,7 +437,7 @@ Set `LD_API_KEY` in the root `.env` — Docker Compose propagates it automatical
 
 1. **Ngrok URLs**: Ngrok tunnels change every time ngrok is restarted. Update `NGROK_LD_URL` and `NGROK_LDCONNECT_URL` in the `.env` when necessary.
 
-2. **FIB Taiga**: If its ngrok changes, update `TAIGA_API_URL` in the `.env`.
+2. **University Taiga servers**: If the URL of a subject's Taiga changes, update `taiga_api_url` and `taiga_auth_url` of that subject in `LD_Connect_Event/config_files/credentials_config.json`.
 
 3. **Git Submodules**: The repositories inside learning-dashboard-infrastructure (LD-learning-dashboard, ld_admintool, etc.) are independent repositories. You can commit and push in each one separately.
 
