@@ -208,9 +208,12 @@ services:
       - MONGO_USER=${MONGO_USER}
       - MONGO_PASSWORD=${MONGO_PASSWORD}
       - MONGO_AUTHSRC=${MONGO_AUTHSRC}
-      - TAIGA_API_URL=${TAIGA_API_URL}
-      - TAIGA_AUTH_URL=${TAIGA_AUTH_URL}
-      - GITHUB_TOKEN=${GITHUB_TOKEN}
+      # Taiga server for subjects without taiga_api_url in credentials_config.json.
+      # The GitHub token and the Taiga server of each subject live in that file.
+      - TAIGA_FALLBACK_API_URL=${TAIGA_FALLBACK_API_URL}
+      - TAIGA_FALLBACK_AUTH_URL=${TAIGA_FALLBACK_AUTH_URL}
+      - TAIGA_FALLBACK_USERNAME=${TAIGA_FALLBACK_USERNAME}
+      - TAIGA_FALLBACK_PASSWORD=${TAIGA_FALLBACK_PASSWORD}
     depends_on:
       mongodb:                   
         condition: service_started
@@ -269,9 +272,12 @@ services:
       - SPRING_DATASOURCE_USERNAME=${DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
       - SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.postgresql.Driver
-      - TAIGA_API_URL=${TAIGA_API_URL}
-      - TAIGA_TOKEN=${TAIGA_TOKEN}
-      - GITHUB_TOKEN=${GITHUB_TOKEN}
+      # Per-subject GitHub token and Taiga server: the same file LD Connect reads.
+      - CREDENTIALS_FILE=/app/config_files/credentials_config.json
+      - TAIGA_FALLBACK_API_URL=${TAIGA_FALLBACK_API_URL}
+      - TAIGA_FALLBACK_AUTH_URL=${TAIGA_FALLBACK_AUTH_URL}
+      - TAIGA_FALLBACK_USERNAME=${TAIGA_FALLBACK_USERNAME}
+      - TAIGA_FALLBACK_PASSWORD=${TAIGA_FALLBACK_PASSWORD}
       # Keep the JVM heap bounded; without this it takes 25% of the container limit by default.
       - JAVA_TOOL_OPTIONS=-Xmx384m -XX:MaxMetaspaceSize=128m
     networks:
@@ -286,6 +292,8 @@ services:
         condition: service_healthy    
     ports:
       - "127.0.0.1:${ADMINTOOL_PORT:-8080}:8080"
+    volumes:
+      - ./LD_Connect_Event/config_files:/app/config_files:ro
     restart: unless-stopped
     mem_limit: 640m
     logging:
