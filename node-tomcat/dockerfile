@@ -1,4 +1,10 @@
-FROM tomcat:9.0.118-jre21-temurin
+# Floating tag: always the latest Tomcat 9.0.x on the latest Temurin JRE 21.
+# Do NOT pin an exact patch (e.g. 9.0.118-jre21-temurin): pinned images stop
+# receiving JDK security fixes (see java4shell, fixed in Temurin >= 21.0.13.1).
+# Stay on 9.x: the app still uses javax.* (Tomcat 10+ requires Jakarta).
+# Rebuild with --pull so Docker fetches the newest image instead of a cached one:
+#   docker compose build --pull tomcat && docker compose up -d tomcat
+FROM tomcat:9.0-jre21-temurin
 
 #BY Karol Z., Marti M., Marc O.
 

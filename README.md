@@ -326,7 +326,16 @@ docker compose --profile admin up -d admintool_backend admintool_frontend
 # LD Connect
 docker compose build ld_connect
 docker compose up -d ld_connect
+
+# Tomcat (LD Core): --pull fetches the latest tomcat:9.0-jre21-temurin base image
+# (security fixes for Tomcat/OpenJDK) instead of reusing a cached one
+docker compose build --pull tomcat
+docker compose up -d tomcat
+docker exec qrapids_tomcat java -version   # check the JDK version in use
 ```
+
+> [!IMPORTANT]
+> `node-tomcat/dockerfile` uses the floating tag `tomcat:9.0-jre21-temurin` on purpose, so that every rebuild picks up the latest Tomcat 9.0.x and Temurin 21 security patches. Do not pin it back to an exact version (e.g. `9.0.118-jre21-temurin`, which ships the OpenJDK 21.0.11 vulnerable to *java4shell*). Always rebuild it with `--pull`.
 
 ### View logs for a service
 
