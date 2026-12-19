@@ -17,4 +17,4 @@
 [submodule "LD_Eval_Event"]
 	path = LD_Eval_Event
 	url = https://github.com/Learning-Dashboard/LD_Eval_Event.git
-	branch = main
+	branch = new-metrics
