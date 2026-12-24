@@ -14,14 +14,13 @@ services:
       args:
         - DB_USER
         - DB_NAME
-        - DB_PASSWORD
         - DB_LOCALE        
     container_name: qrapids_postgres
     environment:
     - DB_USER
     - DB_PASSWORD
     - DB_LOCALE
-    - POSTGRES_PASSWORD=${DB_PASSWORD}
+    - POSTGRES_PASSWORD=${DB_PASSWORD:?set DB_PASSWORD in .env}
     ports:
     - "127.0.0.1:${DB_PORT}:5432"
     logging:
@@ -74,7 +73,7 @@ services:
     environment:
     - MONGO_INITDB_DATABASE=${MONGO_INITDB_DATABASE}
     - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME}
-    - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD}
+    - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD:?set MONGO_INITDB_ROOT_PASSWORD in .env}
     networks:
     - qrapids
     stop_grace_period: 60s
@@ -114,7 +113,7 @@ services:
     - qma.port=27017
     - qma.database.name=mongo
     - qma.username=admin
-    - qma.password=${MONGO_PASS}
+    - qma.password=${MONGO_PASS:?set MONGO_PASS in .env}
     # Endpoints
     - assessSI.url=http://tomcat:8080/LD-si_assessment-rest-0.1
     - backlog.milestones.url=
@@ -129,18 +128,16 @@ services:
     # Security Shield
     - security.enable=true
     - security.api.enable=true  
-    - security.jwt.secret=${SECURITY_JWT_SECRET}
-    - LD_API_KEY=${LD_API_KEY}
+    - security.jwt.secret=${SECURITY_JWT_SECRET:?set SECURITY_JWT_SECRET in .env}
+    - LD_API_KEY=${LD_API_KEY:?set LD_API_KEY in .env}
     # CORS for browser frontends. Origins must be explicit, comma-separated URLs.
     - cors.allowed.origins=${LD_CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
     - cors.allowed.methods=${LD_CORS_ALLOWED_METHODS:-GET,POST,PUT,PATCH,DELETE,OPTIONS}
     - cors.allowed.headers=${LD_CORS_ALLOWED_HEADERS:-Authorization,Content-Type,X-Requested-With,Accept,Origin,X-LD-API-Key}
     - cors.exposed.headers=${LD_CORS_EXPOSED_HEADERS:-Authorization,Location}
     - cors.allow.credentials=${LD_CORS_ALLOW_CREDENTIALS:-false}
-    # Anonymization encryption method
-    - database.encryption.key=${DATABASE_ENCRYPTION_KEY}
-    - database.encryption.initvector=${DATABASE_ENCRYPTION_INITVECTOR}
-    - database.encryption.algorithm=AES/CBC/PKCS5PADDING
+    # Student data encryption (AES-256-GCM)
+    - database.encryption.key=${DATABASE_ENCRYPTION_KEY:?set DATABASE_ENCRYPTION_KEY in .env}
     # Forecast
     - forecast.technique=PROPHET
     - forecast.url=http://tomcat:8080/LD-forecast-rest-0.5

@@ -193,7 +193,10 @@ MONGO_PASSWORD=xxxxxxxxxxxxxxxxx
 
 # PostgreSQL Configuration
 DB_USER=postgres
-DB_PASSWORD=example
+DB_PASSWORD=xxxxxxxxxxxxxxxxx
+
+# Student data encryption key
+DATABASE_ENCRYPTION_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
 **Important**:
@@ -295,7 +298,7 @@ The Admin Tool no longer asks for tokens: the token fields of the import preview
 
 - **Admin Tool**: http://localhost:3000
 - **Learning Dashboard**: http://localhost:8888
-- **MongoDB Compass**: localhost:27017 (user: `admin`, password: `3LnS985q7tR9`)
+- **MongoDB Compass**: localhost:27017 (user: `admin`, password: the `MONGO_PASS` value in `.env`)
 
 ### Importing teams from Excel
 
@@ -433,6 +436,19 @@ Set `LD_API_KEY` in the root `.env` — Docker Compose propagates it automatical
 | [LD_admintool](https://github.com/Learning-Dashboard/LD_admintool) | `LD_API_KEY` env var → `X-LD-API-Key` header via `LDService` interceptor |
 
 > `LD_Connect_Event` does not call the LD REST API directly and is not affected.
+
+### Student data encryption
+
+Student names and usernames are stored in PostgreSQL encrypted with AES-256-GCM and a random IV per value. The key is `DATABASE_ENCRYPTION_KEY` in the root `.env` (`openssl rand -base64 32`). If the key is lost, the data cannot be recovered.
+
+To upgrade a database encrypted with the previous format (AES-CBC with a static IV):
+
+1. Back up PostgreSQL with `scripts/ld-backup.sh`, then run `docker compose stop tomcat`. Never start the previous WAR with the new key: it would read the names as empty and could save them that way.
+2. In `.env`, rename `DATABASE_ENCRYPTION_KEY` to `DATABASE_ENCRYPTION_LEGACY_KEY` and `DATABASE_ENCRYPTION_INITVECTOR` to `DATABASE_ENCRYPTION_LEGACY_INITVECTOR`, keeping their values. Delete `DATABASE_ENCRYPTION_ALGORITHM`. Add a new `DATABASE_ENCRYPTION_KEY`.
+3. Replace the WAR with the new one and run `docker compose up -d tomcat`. All the values are re-encrypted at startup in one transaction. If one cannot be decrypted, nothing changes and the application does not start.
+4. When the log shows `Re-encrypted N student values`, delete the two `DATABASE_ENCRYPTION_LEGACY_*` variables and run `docker compose up -d tomcat` again.
+
+Backups made before the upgrade are still encrypted with the old key.
 
 ### General
 
