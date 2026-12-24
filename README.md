@@ -203,13 +203,13 @@ DATABASE_ENCRYPTION_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 - The Taiga server and the GitHub token are **not** global: each subject has its own in `credentials_config.json` (see [Per-subject credentials](#per-subject-credentials-taiga-and-github)).
 - `TAIGA_FALLBACK_API_URL` and `TAIGA_FALLBACK_AUTH_URL` are the Taiga used by subjects that define no Taiga server (normally public Taiga, `tree.taiga.io`). `TAIGA_FALLBACK_AUTH_URL` is the full login endpoint and ends in `/auth`.
 - `TAIGA_FALLBACK_USERNAME` and `TAIGA_FALLBACK_PASSWORD` are only used on the fallback Taiga, for subjects that define no Taiga credentials either.
-- `LD_API_KEY` protects service-to-service calls to the Learning Dashboard REST API. Generate one with:
+- `LD_API_KEY` protects service-to-service calls to the Learning Dashboard REST API, LD Eval and the `/admin/*` endpoints of LD Connect. Generate one with:
 
   ```bash
   python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
   ```
 
-  Store it in the root `.env`. When running `LD_Eval_Event` or `ld_admintool` outside Docker, copy the same value into that module's local `.env` from its example/template file. For `taiga-back`, follow Taiga's existing `settings/config.py` pattern and set `LD_API_KEY` there or in the process environment.
+  Store it in the root `.env`. When running `LD_Connect_Event`, `LD_Eval_Event` or `ld_admintool` outside Docker, copy the same value into that module's local `.env` from its example/template file. For `taiga-back`, follow Taiga's existing `settings/config.py` pattern and set `LD_API_KEY` there or in the process environment.
 - `LD_CORS_ALLOWED_ORIGINS` is a comma-separated allowlist of browser origins that may call the Learning Dashboard directly, for example `http://localhost:3000,https://frontend.example.com`.
 - **Never** commit the `.env` file to Git (it is listed in `.gitignore`)
 
@@ -432,10 +432,11 @@ Set `LD_API_KEY` in the root `.env` — Docker Compose propagates it automatical
 
 | Service | How it sends the key |
 |---|---|
-| [LD_Eval_Event](https://github.com/Learning-Dashboard/LD_Eval_Event) | `LD_API_KEY` env var → `X-LD-API-Key` header on every outbound LD call |
-| [LD_admintool](https://github.com/Learning-Dashboard/LD_admintool) | `LD_API_KEY` env var → `X-LD-API-Key` header via `LDService` interceptor |
+| [LD_Eval_Event](https://github.com/Learning-Dashboard/LD_Eval_Event) | `LD_API_KEY` env var → `X-LD-API-Key` header on every outbound LD call and on the daily refresh |
+| [LD_admintool](https://github.com/Learning-Dashboard/LD_admintool) | `LD_API_KEY` env var → `X-LD-API-Key` header via `LdApiKeyInterceptor`, also on calls to LD Eval and LD Connect |
+| [LD_Connect_Event](https://github.com/Learning-Dashboard/LD_Connect_Event) | `LD_API_KEY` env var → `X-LD-API-Key` header on every notification to LD Eval |
 
-> `LD_Connect_Event` does not call the LD REST API directly and is not affected.
+The same key is required on every endpoint of `LD_Eval_Event` and on `/admin/*` of `LD_Connect_Event`. The GitHub and Taiga webhooks keep using their own signatures. Do not publish `/admin/*` of LD Connect or LD Eval through the reverse proxy.
 
 ### Student data encryption
 

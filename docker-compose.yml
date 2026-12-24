@@ -199,6 +199,7 @@ services:
     environment:
       - EVAL_HOST=ld_eval
       - EVAL_PORT=5001
+      - LD_API_KEY=${LD_API_KEY}
       - MONGO_HOST=${MONGO_HOST}
       - MONGO_PORT=${MONGO_PORT}
       - MONGO_DB=${MONGO_DB}
