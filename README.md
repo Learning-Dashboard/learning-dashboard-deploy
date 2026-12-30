@@ -444,10 +444,10 @@ Student names and usernames are stored in PostgreSQL encrypted with AES-256-GCM 
 
 To upgrade a database encrypted with the previous format (AES-CBC with a static IV):
 
-1. Back up PostgreSQL with `scripts/ld-backup.sh`, then run `docker compose stop tomcat`. Never start the previous WAR with the new key: it would read the names as empty and could save them that way.
+1. If `scripts/ld-watchdog.sh` is in the crontab, comment its lines with `crontab -e`: otherwise it starts Tomcat again within five minutes. Back up PostgreSQL with `scripts/ld-backup.sh`, then run `docker compose stop tomcat`. Never start the previous WAR with the new key: it would read the names as empty and could save them that way.
 2. In `.env`, rename `DATABASE_ENCRYPTION_KEY` to `DATABASE_ENCRYPTION_LEGACY_KEY` and `DATABASE_ENCRYPTION_INITVECTOR` to `DATABASE_ENCRYPTION_LEGACY_INITVECTOR`, keeping their values. Delete `DATABASE_ENCRYPTION_ALGORITHM`. Add a new `DATABASE_ENCRYPTION_KEY`.
 3. Replace the WAR with the new one and run `docker compose up -d tomcat`. All the values are re-encrypted at startup in one transaction. If one cannot be decrypted, nothing changes and the application does not start.
-4. When the log shows `Re-encrypted N student values`, delete the two `DATABASE_ENCRYPTION_LEGACY_*` variables and run `docker compose up -d tomcat` again.
+4. When the log shows `Re-encrypted N student values`, delete the two `DATABASE_ENCRYPTION_LEGACY_*` variables, run `docker compose up -d tomcat` again and restore the crontab.
 
 Backups made before the upgrade are still encrypted with the old key.
 
